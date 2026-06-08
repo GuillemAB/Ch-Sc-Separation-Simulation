@@ -1,0 +1,15 @@
+/run/initialize
+
+/process/had/rdm/thresholdForVeryLongDecayTime 1.0e+60 year
+/analysis/setFileName rdecay02
+/analysis/h1/set 10 200  0.3   1    ns
+
+/control/execute vis.mac
+
+/vis/viewer/set/style wireframe
+/vis/scene/add/axes 0 0 0 1 cm
+
+
+/geometry/test/run
+
+/run/beamOn 1

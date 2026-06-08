@@ -1,0 +1,22 @@
+/run/initialize
+
+#/control/execute vis.mac
+
+/analysis/setFileName results
+/analysis/h1/set 0  10   0.    0.02 MeV
+/analysis/h1/set 1  10   0.    0.8  MeV
+/analysis/h1/set 2  50   0     35   none     
+/analysis/h1/set 3  50   1.0   5.0  none # eV
+/analysis/h1/set 4  300  300   650  none # nm
+/analysis/h1/set 5  200  0     12   ns
+/analysis/h1/set 6  200  0.    8    ns
+/analysis/h1/set 7  50   0.3   1    ns 
+/analysis/h1/set 8  200  0.3   1    ns
+/analysis/h1/set 9  200  0     12   ns
+/analysis/h1/set 10 200  0.3   1    ns
+/analysis/h1/set 11 200  0     10   ns
+
+/process/had/rdm/thresholdForVeryLongDecayTime 0 year
+
+/run/printProgress 10000
+/run/beamOn 1000000

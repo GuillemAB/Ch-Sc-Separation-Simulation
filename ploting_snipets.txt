@@ -1,0 +1,118 @@
+EventSummary->Draw("FirstCerenkovTime_ns:FirstCkov_z_cm", "FirstCerenkovTime_ns > 0 && FirstCerenkovTime_ns < 1 && FirstCkov_z_cm < 6.7", "colz")
+
+
+# Delta-t between the two side PMTs (coincidence timing)
+EventSummary->Draw("abs(PMT1Time_ns - PMT2Time_ns)","PMT1Time_ns > 0 && PMT2Time_ns > 0")
+
+
+# Same thing but as a finer histogram, 200 bins from 0 to 20 ns
+EventSummary->Draw("abs(PMT1Time_ns - PMT2Time_ns) >> h(200,0,20)","PMT1Time_ns > 0 && PMT2Time_ns > 0")
+
+
+# Bottom PMT time relative to the earlier side PMT trigger
+EventSummary->Draw("FirstCerenkovTime_ns - min(PMT1Time_ns, PMT2Time_ns)","FirstCerenkovTime_ns > 0 && PMT1Time_ns > 0 && PMT2Time_ns > 0")
+
+
+# 2D: delta-t vs bottom PMT arrival time
+EventSummary->Draw("FirstCerenkovTime_ns : abs(PMT1Time_ns - PMT2Time_ns)","FirstCerenkovTime_ns > 0 && PMT1Time_ns > 0 && PMT2Time_ns > 0","colz")
+
+
+
+
+
+########## To find the best coincidence window ########
+
+# Draw with finer binning to resolve the peak shape
+EventSummary->Draw("PMT1Time_ns - PMT2Time_ns >> h(400,-10,10)","PMT1Time_ns > 0 && PMT2Time_ns > 0")
+
+# Fit: narrow Gaussian (signal) + broad Gaussian (accidentals)
+TF1* f = new TF1("f","[0]*exp(-0.5*((x-[1])/[2])^2) + [3]*exp(-0.5*((x-[4])/[5])^2)", -10, 10)
+
+f->SetParameters(3000, 0, 0.5,   // narrow peak: amplitude, mean, sigma
+                 500,  0, 5.0)   // broad base:  amplitude, mean, sigma
+f->SetParNames("A_sig","mu_sig","sigma_sig","A_bkg","mu_bkg","sigma_bkg")
+h->Fit("f", "R")
+
+---------------
+
+# After fit, evaluate integral of each component
+TF1* fsig = new TF1("fsig", "[0]*exp(-0.5*((x-[1])/[2])^2)", -10, 10)
+fsig->SetParameters(f->GetParameter(0), f->GetParameter(1), f->GetParameter(2))
+
+TF1* fbkg = new TF1("fbkg","[0]*exp(-0.5*((x-[1])/[2])^2)", -10, 10)
+fbkg->SetParameters(f->GetParameter(3), f->GetParameter(4),f->GetParameter(5))
+
+# Signal fraction at window W:
+double W = 2.0  // ns, adjust this
+double S = fsig->Integral(-W, W)
+double B = fbkg->Integral(-W, W)
+cout << "S=" << S << " B=" << B << " S/sqrt(S+B)=" << S/sqrt(S+B) << endl
+
+--------------------
+
+TGraph* gFOM = new TGraph()
+int n = 0
+for (double W = 0.1; W <= 10.0; W += 0.1) {double S = fsig->Integral(-W, W); double B = fbkg->Integral(-W, W); double FOM = S / sqrt(S + B);gFOM->SetPoint(n++, W, FOM);}
+gFOM->Draw("AL")
+gFOM->GetXaxis()->SetTitle("Window half-width [ns]")
+gFOM->GetYaxis()->SetTitle("S / #sqrt{S+B}")
+
+
+################
+
+
+
+################ Ch-Sc separation  ####################
+
+
+
+# Create the three histograms with the same binning
+PhotonHits->Draw("Time_ns >> hAll(200, 0.3, 3.0)",   "Triggered==1 && Wavelength_nm < 900")
+PhotonHits->Draw("Time_ns >> hCer(200, 0.3, 3.0)",   "Triggered==1 && Process==0 && Wavelength_nm < 900")
+PhotonHits->Draw("Time_ns >> hSci(200, 0.3, 3.0)",   "Triggered==1 && Process==1 && Wavelength_nm < 900")
+
+hAll->SetTitle("Triggered photon ToF; t [ns]; Counts")
+hAll->SetLineColor(kBlack)
+hAll->SetFillColor(kGray)
+hAll->SetFillStyle(1001)
+
+hCer->SetLineColor(kBlue+1)
+hCer->SetFillColor(kBlue-9)
+hCer->SetFillStyle(1001)
+
+hSci->SetLineColor(kRed+1)
+hSci->SetFillColor(kRed-9)
+hSci->SetFillStyle(1001)
+
+hAll->Draw("HIST")
+hSci->Draw("HIST SAME")
+hCer->Draw("HIST SAME")
+
+TLegend* leg = new TLegend(0.65, 0.70, 0.88, 0.88)
+leg->SetBorderSize(0)
+leg->SetFillStyle(0)
+leg->AddEntry(hAll, "All photons",     "f")
+leg->AddEntry(hCer, "Cerenkov",        "f")
+leg->AddEntry(hSci, "Scintillation",   "f")
+leg->Draw()
+
+gPad->SetLogy()          // log scale recommended given the dynamic range
+gPad->Update()
+
+
+
+
+
+
+##################### WaveLength ######################
+
+# Cerenkov spectrum, triggered events only
+PhotonHits->Draw("Wavelength_nm >> hcer_trig(100,200,700)", "Process==0 && Triggered==1 && Wavelength_nm>0")
+
+# Compare triggered vs all
+PhotonHits->Draw("Wavelength_nm >> hcer_all(100,200,700)", "Process==0 && Wavelength_nm>0")
+
+hcer_all->SetLineColor(kBlue)
+hcer_trig->SetLineColor(kRed)
+hcer_all->DrawNormalized()
+hcer_trig->DrawNormalized("same")
